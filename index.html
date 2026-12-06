@@ -2747,6 +2747,7 @@ $('#snd').textContent = S.sound ? '🔊' : '🔇';
 
 // ===================== Звуки с GitHub =====================
 const VOICE_URL = 'https://xitromu.github.io/chess-2/voice.js';
+const VOICE_VER = '2026-12-06d';   // меняется вместе с записями: кэш со старой версией выбрасываем
 function voiceDb() {
   return new Promise((res, rej) => {
     const r = indexedDB.open('chess2-voice', 1);
@@ -2758,13 +2759,19 @@ function voiceDb() {
 async function voiceStore(value) {
   const d = await voiceDb();
   return new Promise((res, rej) => {
-    const st = d.transaction('kv', value ? 'readwrite' : 'readonly').objectStore('kv');
-    const q = value ? st.put(value, 'voice') : st.get('voice');
-    q.onsuccess = () => res(q.result);
+    const st = d.transaction('kv', 'readwrite').objectStore('kv');
+    if (value) { st.put(value, 'voice').onsuccess = () => res(); return; }
+    const q = st.get('voice');
+    q.onsuccess = () => {
+      const v = q.result;
+      if (!v || v.ver === VOICE_VER) { res(v); return; }
+      st.delete('voice');   // записи устарели — встроенная озвучка свежее
+      res();
+    };
     q.onerror = () => rej(q.error);
   });
 }
-(async () => { try { const v = await voiceStore(); if (v) Object.assign(window.VOICE, v); } catch (e) {} })();
+(async () => { try { const v = await voiceStore(); if (v) Object.assign(window.VOICE, v.data); } catch (e) {} })();
 async function downloadVoice() {
   const b = $('#voiceDl');
   b.disabled = true; b.textContent = '⏳ Скачиваю звуки…';
@@ -2773,7 +2780,7 @@ async function downloadVoice() {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const txt = await r.text();
     const v = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
-    await voiceStore(v);
+    await voiceStore({ ver: VOICE_VER, data: v });
     Object.assign(window.VOICE, v);
     b.textContent = '✅ Звуки скачаны';
     say('Звуки скачаны! Теперь я говорю записью.');
