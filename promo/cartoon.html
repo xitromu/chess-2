@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Волшебные шахматы 2 — промо</title>
+<style>
+  html, body { margin: 0; background: #0a2a4a; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif; color: #0b3a66; }
+  .a, .tx, .bub, .chip, .ray, .bubb { position: absolute; left: 0; top: 0; display: none; }
+  #bg { position: absolute; left: -200px; top: -200px; width: 1480px; height: 2320px; background: #0a5a8a url(art/bg.jpg) center / cover no-repeat; z-index: 1; }
+  #tint { position: absolute; inset: 0; background: linear-gradient(#0a3a6a55 0%, #0a5a8a11 40%, #0a3a6a66 100%); z-index: 2; }
+  .ray { width: 260px; height: 2400px; background: linear-gradient(90deg, #ffffff00, #ffffff55, #ffffff00); transform-origin: 50% 0; z-index: 3; }
+  .bubb { border-radius: 50%; border: 3px solid #ffffffcc; background: radial-gradient(circle at 35% 30%, #ffffffcc, #ffffff22 60%, #ffffff00 75%); z-index: 6; }
+  .tx { white-space: nowrap; font-weight: 800; line-height: 1.1; }
+  .tx span { display: inline-block; }
+  .tx .st { position: absolute; left: 0; top: 0; color: #fff; -webkit-text-stroke: .2em #fff; }
+  .tx .fi { position: relative; }
+  .bub { background: #fff; border-radius: 34px; padding: 18px 32px 20px; font-weight: 700; line-height: 1.16; white-space: pre; box-shadow: 0 8px 22px #06243f55; text-align: center; z-index: 50; }
+  .bub svg { position: absolute; top: calc(100% - 3px); width: 42px; height: 30px; }
+  .chip { width: 860px; box-sizing: border-box; background: #ffffffee; border-radius: 42px; padding: 22px 34px; box-shadow: 0 12px 30px #06243f55; font-size: 52px; font-weight: 800; line-height: 1.16; align-items: center; gap: 26px; z-index: 45; }
+  .chip img { flex: none; width: 104px; height: 104px; object-fit: contain; display: block; }
+  #phone { position: absolute; left: 208px; top: 0; width: 664px; height: 1158px; background: #10283f; border-radius: 74px; box-shadow: 0 26px 60px #06243f88, inset 0 0 0 3px #ffffff33; display: none; z-index: 20; }
+  #screen { position: absolute; left: 12px; top: 12px; width: 640px; height: 1134px; border-radius: 62px; overflow: hidden; background: #0b3a66; }
+  #screen img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #flash { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; background: #fff; z-index: 90; opacity: 0; }
+  #dim { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; background: #06243f; z-index: 44; opacity: 0; }
+</style></head>
+<body><div id="stage">
+  <div id="bg"></div>
+  <div id="tint"></div>
+  <div id="phone"><div id="screen"><img id="f1" alt=""><img id="f2" alt=""></div></div>
+  <div id="dim"></div>
+  <div id="flash"></div>
+</div>
+<script src="art/manifest.js"></script>
+<script src="story.js"></script>
+</body></html>
