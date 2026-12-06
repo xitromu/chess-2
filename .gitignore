@@ -1,0 +1,7 @@
+__pycache__/
+mockups/
+promo/frames/
+promo/art/
+promo/out/*.wav
+promo/out/*.png
+promo/out/*.jpg
