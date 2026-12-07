@@ -2371,8 +2371,9 @@ async function lessonBoss(i) {
   await tell(`${B.hi} Играем полную партию: кто выигрывает — тот ест тунца, очень вкусного!`);
   speak(B.hi, 'boss');
   for (let n = 0; ; n++) {
+    L.unwon = false;
     const res = await gamePlay(START, B.blunder, B.depth);
-    if (res === 'stop') { if (!n) L.errors += 5; return; }
+    if (res === 'stop') { L.unwon = true; if (!n) L.errors += 5; return; }
     if (res === 'w') { addCoins(10); await tunaFeast(B.name); await tell('Победа! Тунец съеден — он был очень вкусный!'); return; }
     if (res === 'draw') { addCoins(2); await tell('Ничья! Тунец остался цел. Сыграем реванш?'); }
     else {
@@ -2380,6 +2381,7 @@ async function lessonBoss(i) {
       speak(B.lose, 'boss');
       await tell(`${B.lose} Хочешь реванш — тунец ещё ждёт!`);
     }
+    L.unwon = true;
     say('Реванш?');
     if (await userButtons([{ label: '↺ Реванш!', value: 'again' }, { label: 'Позже ▶', cls: 'next', value: 'end' }]) === 'end') return;
   }
@@ -2512,7 +2514,7 @@ function nextBuddy() {
 }
 async function runLesson(def, again) {
   abortAll(); TAP = MOVE = null; G.sel = -1;
-  L = { def, errors: 0, earned: 0, pet: again && L ? L.pet : nextBuddy(), boss: null };
+  L = { def, errors: 0, earned: 0, pet: again && L ? L.pet : nextBuddy(), boss: null, unwon: false };
   show('lesson'); $('#lTitle').textContent = def.name; actions([]);
   try {
     if (L.pet && !again) { MOOD = 'happy'; drawHeroes('hop'); await sayWait(`Сегодня со мной ${PET[L.pet].name}!`); MOOD = 'neutral'; drawHeroes(); }
@@ -2521,19 +2523,26 @@ async function runLesson(def, again) {
   } catch (e) { if (!(e instanceof Abort)) { console.error(e); menu(); } }
 }
 async function finishLesson() {
-  const stars = L.errors <= 1 ? 3 : L.errors <= 4 ? 2 : 1;
+  const stars = L.unwon ? 0 : L.errors <= 1 ? 3 : L.errors <= 4 ? 2 : 1;
   const fresh = Math.max(0, stars - (S.stars[L.def.id] || 0));
   if (fresh) addCoins(fresh * 5);
-  S.stars[L.def.id] = Math.max(S.stars[L.def.id] || 0, stars); save();
+  if (stars) S.stars[L.def.id] = Math.max(S.stars[L.def.id] || 0, stars);
+  save();
   $('#rStars').innerHTML = '★'.repeat(stars) + `<span class="off">${'★'.repeat(3 - stars)}</span>`;
   $('#rGot').innerHTML = `${COIN} +${L.earned}`;
   $('#result').classList.add('on');
-  MOOD = 'happy'; drawHeroes('hop'); sfx('win');
-  if (shown('rocket')) fireworks($('#result'));
-  speak(stars === 3 ? 'Урок пройден! Три звезды! Ты молодец!' : 'Урок пройден! Молодец!');
+  if (stars) {
+    MOOD = 'happy'; drawHeroes('hop'); sfx('win');
+    if (shown('rocket')) fireworks($('#result'));
+    speak(stars === 3 ? 'Урок пройден! Три звезды! Ты молодец!' : 'Урок пройден! Молодец!');
+  } else {
+    setMood('sad', 'sad'); sfx('wrong');
+    speak('В этот раз не вышло. Ещё разок?');
+  }
   const again = await waitable(res => { $('#rAgain').onclick = () => res(true); $('#rMenu').onclick = () => res(false); });
   $('#result').classList.remove('on');
   if (again) return runLesson(L.def, true);
+  if (!stars) return menu();   // урок без победы не засчитываем и не отмечаем пройденным
   // бутылка с сюрпризом: после каждого третьего пройденного урока
   S.lessonsDone = (S.lessonsDone || 0) + 1; save();
   if (S.lessonsDone % 3 === 0) {
