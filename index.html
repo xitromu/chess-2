@@ -2220,6 +2220,7 @@ async function lessonBattle(lvl) {
   const Lv = PAWN_LEVELS[lvl];
   for (;;) {
     const res = await pawnBattle(Lv);
+    L.unwon = res !== 'w';
     if (res === 'w') { sfx('win'); setMood('eat', 'chew'); addCoins(Lv.prize); await tell(`Победа! Держи ${Lv.prize} ${coinsW(Lv.prize)}!`); }
     else if (res === 'draw') { addCoins(2); await tell('Ничья! Никто не может ходить. Хорошая игра!'); }
     else { L.errors += 1; addCoins(1); setMood('sad', 'sad'); await tell('В этот раз выиграли чёрные. Не беда — в следующий раз получится!'); }
