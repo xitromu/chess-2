@@ -2308,6 +2308,7 @@ async function lessonQvsPawns() {
 }
 // итог мини-игры / партии
 async function gameResult(res, prize, [won, draw, lost]) {
+  L.unwon = res !== 'w';
   if (res === 'w') { sfx('win'); setMood('happy', 'hop'); addCoins(prize); await tell(`${won} Держи ${prize} ${coinsW(prize)}!`); }
   else if (res === 'draw') { addCoins(2); await tell(draw); }
   else { L.errors += 1; addCoins(1); setMood('sad', 'sad'); await tell(lost); }
@@ -2319,7 +2320,7 @@ async function lessonFewWin() {
   await tell('Настоящая охота! Фигур осталось мало, но у тебя лишняя ладья. Доведи партию до мата!');
   for (let n = 0; ; n++) {
     const res = await gamePlay('r3k3/8/8/8/8/8/4P3/R3K2R w KQkq -', .2, 1);
-    if (res === 'stop') { if (!n) L.errors += 5; return; }
+    if (res === 'stop') { L.unwon = true; if (!n) L.errors += 5; return; }
     if (await gameResult(res, 8, ['Мат! Мало фигур — не значит мало побед!', 'Ничья! Хорошая партия.', 'В этот раз не вышло. Ещё разок?'])) return;
   }
 }
