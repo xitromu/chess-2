@@ -951,10 +951,12 @@ function pickVoice() {
   VAR = VARS.find(x => x.label === S.voice) || VARS[0];
 }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-let vNow = 0, clipNow = null;
+let vNow = 0, clipNow = null, clipFin = null;
 function hush() {
   vNow++;
   if (clipNow) { try { clipNow.pause(); } catch (e) {} clipNow = null; }
+  // реплику оборвали — ждать её окончания незачем, иначе sayWait висит до страховки
+  if (clipFin) { const f = clipFin; clipFin = null; f(); }
   try { if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {}
 }
 function audioOn() {
@@ -1060,7 +1062,8 @@ async function sayWait(text) {
     let done = false;
     const fin = () => { if (!done) { done = true; res(); } };
     p.then(() => setTimeout(fin, 250));
-    setTimeout(fin, Math.min(7000, Math.max(1200, text.length * (S.sound ? 55 : 45))));
+    // страховка только на случай зависшего звука: реальный клип всегда приходит раньше
+    setTimeout(fin, Math.min(22000, Math.max(1500, text.length * (S.sound ? 130 : 70) + 1500)));
   });
 }
 const tween = (ms, f) => new Promise(res => {
@@ -2327,7 +2330,25 @@ async function lessonFewWin() {
 }
 
 // ===================== Раздел 6 — партии с акулами за тунца =====================
-async function gamePlay(fen, blunder, depth) {
+// материал белых минус чёрные
+function bal(st) {
+  let n = 0;
+  for (const p of st.b) if (p && p.t !== 'K') n += p.c === 'w' ? VAL[p.t] : -VAL[p.t];
+  return n;
+}
+// сколько материала останется у белых, если чёрные возьмут самое ценное бесплатно
+// (capGain уже вычитает взятие обратно, поэтому размен здесь не считается сдачей)
+function lootB(st) {
+  let best = 0;
+  for (const m of legal(st)) { const g = capGain(st, m); if (g > best) best = g; }
+  return bal(st) - best;
+}
+// зевок: ход, после которого у белых материала меньше, чем было до хода.
+// Уже потерянное не вменяем — иначе в худшей позиции ребёнку станет нечем ходить.
+function givesAway(prev, next) {
+  return lootB(next) < lootB({ ...prev, turn: 'b', ep: -1 });
+}
+async function gamePlay(fen, blunder, depth, guard) {
   setPos(fen);
   say('Ты играешь белыми. Твой ход!');
   const hint = () => gBest(G.st, 0, 3);
@@ -2337,20 +2358,32 @@ async function gamePlay(fen, blunder, depth) {
     if (st === 'mate') return G.st.turn === 'w' ? 'b' : 'w';
     if (st === 'stalemate' || ply >= 300 || !G.st.b.some(p => p && p.t !== 'K')) return 'draw';
     if (G.st.turn === 'w') {
-      if (st === 'check') say('Тебе шах! Спасай короля.');
       actions(btns);
-      const m = await userMove('w');
+      let tries = 0, m;
+      for (;;) {
+        const prev = G.st;
+        m = await userMove('w');
+        if (!m) { actions([]); clearMarks('hint'); arrEl.innerHTML = ''; return 'stop'; }
+        if (!guard || tries >= 3 || !givesAway(prev, makeMove(prev, m))) break;
+        tries++;
+        setMood('teacher'); sfx('wrong');
+        say(tries === 1 ? 'Там фигуру всё равно съедят! Найди безопасное место.' : 'Её охраняют! Ты потеряешь свою фигуру.');
+      }
       actions([]); clearMarks('hint'); arrEl.innerHTML = '';
-      if (!m) return 'stop';
       const cap = G.st.b[m.to];
       await doMove(m);
-      if (inCheck(G.st)) say(pick(['Шах! Ой-ой.', 'Ты объявил шах!']));
-      else if (cap) happy(pick(['Ловко! Ты съел мою фигуру.', 'Ой, мою фигуру съели!', 'Хороший ход!']));
+      const fin = status(G.st);
+      if (fin === 'mate') { sfx('win'); await sayWait('Мат!'); }
+      else if (fin !== 'stalemate') {
+        if (inCheck(G.st)) say(pick(['Шах! Ой-ой.', 'Ты объявил шах!']));
+        else if (cap) happy(pick(['Ловко! Ты съел мою фигуру.', 'Ой, мою фигуру съели!', 'Хороший ход!']));
+      }
     } else {
       await wait(450);
       const m = gBest(G.st, blunder, depth), cap = G.st.b[m.to];
       await doMove(m);
-      if (cap) { setMood('sneaky'); say(pick(['Ам! Я съел твою фигуру.', 'Попалась! Береги фигуры.'])); }
+      if (inCheck(G.st)) { sfx('wrong'); say('Тебе шах! Спасай короля.'); }
+      else if (cap) { setMood('sneaky'); say(pick(['Ам! Я съел твою фигуру.', 'Попалась! Береги фигуры.'])); }
     }
   }
 }
@@ -2371,16 +2404,16 @@ async function lessonBoss(i) {
   const B = BOSSES[i];
   L.boss = B.id; buildStages(); drawHeroes();
   await tell(`${B.hi} Играем полную партию: кто выигрывает — тот ест тунца, очень вкусного!`);
-  speak(B.hi, 'boss');
+  await speak(B.hi, 'boss');
   for (let n = 0; ; n++) {
     L.unwon = false;
-    const res = await gamePlay(START, B.blunder, B.depth);
+    const res = await gamePlay(START, B.blunder, B.depth, true);
     if (res === 'stop') { L.unwon = true; if (!n) L.errors += 5; return; }
-    if (res === 'w') { addCoins(10); await tunaFeast(B.name); await tell('Победа! Тунец съеден — он был очень вкусный!'); return; }
+    if (res === 'w') { addCoins(10); await tunaFeast(B.name); await sayWait('Победа! Тунец съеден — он был очень вкусный!'); return; }
     if (res === 'draw') { addCoins(2); await tell('Ничья! Тунец остался цел. Сыграем реванш?'); }
     else {
       L.errors += 1; addCoins(1); setMood('sad', 'sad');
-      speak(B.lose, 'boss');
+      await speak(B.lose, 'boss');
       await tell(`${B.lose} Хочешь реванш — тунец ещё ждёт!`);
     }
     L.unwon = true;

@@ -128,6 +128,7 @@ def start_edge():
         edge, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--remote-debugging-port={PORT}",
         f"--user-data-dir={PROFILE}", "--no-first-run", "--disable-extensions", "--disable-sync",
         "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
+        "--autoplay-policy=no-user-gesture-required",
         "--disable-backgrounding-occluded-windows", "--window-size=1200,2000", "about:blank",
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
