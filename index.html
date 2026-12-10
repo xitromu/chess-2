@@ -796,13 +796,14 @@ const FOODS = {
   octo: { name: 'Осьминог', price: 10, move: 'ink', art: 'octo', ink: 'octoInk', say: 'Осьминог спрятался в чернилах! Ага — вот он!' },
   chicken: { name: 'Куриная ножка', price: 12, move: 'fall', art: 'chicken', say: 'Ого! Сверху упала куриная ножка! Праздник!' },
 };
-// боссы: шум (как часто ходит наугад) и глубина перебора; sf — уровень Stockfish для трёх последних
+// боссы: шум (как часто ходит наугад) и глубина перебора; sf — уровень Stockfish для трёх последних,
+// miss — как часто акула зевает и отдаёт ход слабому движку (без этого ребёнка уровни 1–3 просто съедают)
 const BOSSES = [
   { id: 'boss1', name: 'Катран Коля', blunder: .35, depth: 1, hi: 'Я Катран Коля! Мелкий, но дерзкий! Проиграешь — отдам кусочек тунца!', lose: 'Ага! Победил! Тунец мой!.. Ладно, кусочек оставлю.' },
   { id: 'boss2', name: 'Мако Макс', blunder: .25, depth: 2, hi: 'Я Мако Макс, самый быстрый! Догони меня за доской!', lose: 'Слишком медленно! Тунец почти мой!' },
-  { id: 'boss3', name: 'Тупорылая Тима', blunder: .15, depth: 2, sf: 1, hi: 'Я Тима. Тупорылой меня зовут, но играю я не по-глупому!', lose: 'У-у-у! Тима сильнее!' },
-  { id: 'boss4', name: 'Тигровая Тигра', blunder: .10, depth: 2, sf: 2, hi: 'Я Тигровая Тигра. Полосатая и опасная. Готовься!', lose: 'Р-р-р! Ещё один побеждённый!' },
-  { id: 'boss5', name: 'Белая Берта', blunder: .05, depth: 3, sf: 3, hi: 'Я — Белая Берта, королева океана. Победишь меня — тунец твой!', lose: 'Не расстраивайся. До меня далеко даже китам.' },
+  { id: 'boss3', name: 'Тупорылая Тима', blunder: .15, depth: 2, sf: 1, miss: .3, hi: 'Я Тима. Тупорылой меня зовут, но играю я не по-глупому!', lose: 'У-у-у! Тима сильнее!' },
+  { id: 'boss4', name: 'Тигровая Тигра', blunder: .10, depth: 2, sf: 2, miss: .2, hi: 'Я Тигровая Тигра. Полосатая и опасная. Готовься!', lose: 'Р-р-р! Ещё один побеждённый!' },
+  { id: 'boss5', name: 'Белая Берта', blunder: .05, depth: 3, sf: 3, miss: .12, hi: 'Я — Белая Берта, королева океана. Победишь меня — тунец твой!', lose: 'Не расстраивайся. До меня далеко даже китам.' },
 ];
 
 // ===================== Состояние =====================
@@ -2349,7 +2350,7 @@ function loot(st, c) {
 function givesAway(prev, next, c) {
   return loot(next, c) < loot({ ...prev, turn: opp(c), ep: -1 }, c);
 }
-async function gamePlay(fen, blunder, depth, guard, sf, me) {
+async function gamePlay(fen, blunder, depth, guard, sf, me, miss) {
   me = me || 'w';
   setPos(fen, me === 'b');
   say(me === 'w' ? 'Ты играешь белыми. Твой ход!' : 'Ты играешь чёрными. Первой ходит акула!',
@@ -2388,7 +2389,8 @@ async function gamePlay(fen, blunder, depth, guard, sf, me) {
       }
     } else {
       await wait(450);
-      let m = sf ? await sfMove(G.st, sf) : null;
+      // акула отвлекается: с вероятностью miss ход отдаёт слабому прежнему движку, иначе считает Stockfish
+      let m = sf && Math.random() >= (miss || 0) ? await sfMove(G.st, sf) : null;
       if (!m) m = gBest(G.st, blunder, depth);
       const cap = G.st.b[m.to];
       await doMove(m);
@@ -2416,13 +2418,14 @@ async function lessonBoss(i) {
   if (B.sf) sfStart();
   await tell(`${B.hi} Играем полную партию: кто выигрывает — тот ест тунца, очень вкусного!`);
   await speak(B.hi, 'boss');
+  let drew = false;
   for (let n = 0; ; n++) {
     L.unwon = false;
     const me = (i + n) % 2 ? 'b' : 'w';
-    const res = await gamePlay(START, B.blunder, B.depth, true, B.sf, me);
+    const res = await gamePlay(START, B.blunder, B.depth, true, B.sf, me, B.miss);
     if (res === 'stop') { L.unwon = true; if (!n) L.errors += 5; return; }
     if (res === me) { addCoins(10); await tunaFeast(B.name); await sayWait('Победа! Тунец съеден — он был очень вкусный!'); return; }
-    if (res === 'draw') { addCoins(2); await tell('Ничья! Тунец остался цел. Сыграем реванш?'); }
+    if (res === 'draw') { drew = true; addCoins(2); await tell('Ничья! Тунец остался цел. Сыграем реванш?'); }
     else {
       L.errors += 1; addCoins(1); setMood('sad', 'sad');
       await speak(B.lose, 'boss');
@@ -2430,7 +2433,11 @@ async function lessonBoss(i) {
     }
     L.unwon = true;
     say('Реванш?');
-    if (await userButtons([{ label: '↺ Реванш!', value: 'again' }, { label: 'Позже ▶', cls: 'next', value: 'end' }]) === 'end') return;
+    if (await userButtons([{ label: '↺ Реванш!', value: 'again' }, { label: 'Позже ▶', cls: 'next', value: 'end' }]) === 'end') {
+      // ничья тоже засчитывается уроком: одна звезда, иначе последние акулы были бы непроходимы
+      if (drew) { L.unwon = false; L.errors = Math.max(L.errors, 5); }
+      return;
+    }
   }
 }
 </script>
@@ -2878,7 +2885,7 @@ async function reefFeed(type) {
     el.innerHTML = `<img src="${ART[F.ink]}" style="width:200%;height:200%;margin:-50%" alt="">`;
     say(`${F.name} пустил чернила! Где он?..`);
     await pause(1600);
-    el.innerHTML = `<img src="${ART.octo}" alt="">`;
+    el.innerHTML = `<img src="${ART[F.art]}" alt="">`;
     say('Чернила рассеялись — вот он!');
     await pause(500);
   } else if (F.move === 'fall') {    // куриная ножка падает сверху
