@@ -7,6 +7,10 @@
 
 Ссылка: https://xitromu.github.io/chess-2/
 
+- Последний релиз: https://github.com/xitromu/chess-2/releases/latest
+- Проморолик: https://xitromu.github.io/chess-2/promo/ · файл https://xitromu.github.io/chess-2/promo/out/Chess_2_promo_720p.mp4
+- Постер: https://xitromu.github.io/chess-2/promo/poster.jpg
+
 ## Что внутри
 
 - **68 уроков в 7 разделах:** «Новый дом» (знакомство), «Коралловая отмель» (мат в 1 ход), «Чернила и медузы»
